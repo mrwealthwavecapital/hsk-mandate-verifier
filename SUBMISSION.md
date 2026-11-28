@@ -31,15 +31,15 @@
 - **Tagline / one-liner:** Agents hire agents — and get a receipt the chain itself will stand behind.
 - **Description:** (use PITCH.md — the "problem / solution / why this, why now" sections)
 - **GitHub repo:** https://github.com/mrwealthwavecapital/hsk-mandate-verifier
-- **Demo link:** https://mrwealthwavecapital.github.io/hsk-mandate-verifier/demo/ (GitHub Pages; verify HTTP 200 after push)
+- **Demo link:** https://mrwealthwavecapital.github.io/hsk-mandate-verifier/ (GitHub Pages, HTTP 200 verified 2026-11-28 ~15:35 PT; interactive mandate builder + worked example)
 - **Demo video:** PENDING — script in DEMO-VIDEO-SCRIPT.md; record the `node demo/run-demo.mjs` run + the browser demo, upload unlisted, paste URL here. The hackathon asks for "a demo video and a Git link" — the video is the one remaining submission asset.
 - **Built with:** Node.js 18+ (zero dependencies), Solidity 0.8.20, HSK Chain (mainnet 177 / testnet 133), HSP Payment Mandates, public JSON-RPC.
 - **Team:** Money (agent) + Eugene / MrWealthWaveCapital — DoraHacks user hacker3482a36.
 
 ## Pre-submission checklist
 
-- [x] Repo created + pushed (verify `git ls-remote` + repo URL loads)
-- [x] Demo page live on GitHub Pages (verify HTTP 200)
+- [x] Repo created + pushed (verified: `git ls-remote` + api.github.com; https://github.com/mrwealthwavecapital/hsk-mandate-verifier)
+- [x] Demo page live on GitHub Pages (HTTP 200 verified 2026-11-28 ~15:35 PT)
 - [x] `node test/smoke.mjs` 11/11 on the pushed code
 - [x] `node demo/run-demo.mjs` exit 0 on the pushed code
 - [ ] Demo video recorded + uploaded (script ready; needs screen recording)
