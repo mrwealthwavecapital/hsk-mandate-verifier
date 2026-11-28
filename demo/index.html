@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSP Payment Mandate Verifier — HSK Chain Track 2 Demo</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px;line-height:1.55;color:#1a1a1a}
+  h1{font-size:1.6em} h2{font-size:1.2em;margin-top:2em}
+  code,pre{background:#f4f4f4;border-radius:6px} code{padding:1px 5px} pre{padding:12px;overflow-x:auto;font-size:.85em}
+  .card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:16px 0}
+  .ok{color:#0a7a2f;font-weight:700} .bad{color:#b00020;font-weight:700}
+  label{display:block;margin:10px 0 2px;font-weight:600}
+  input,select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-size:1em}
+  button{background:#111;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:1em;cursor:pointer}
+  button:hover{background:#333}
+  .muted{color:#666;font-size:.9em}
+  .step{display:flex;gap:10px;margin:8px 0}.n{background:#111;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
+</style>
+</head>
+<body>
+<h1>HSP Payment Mandate Verifier</h1>
+<p><strong>Track 2 — Agent Payments &amp; A2A Settlement (HSP)</strong> · HSK Chain Horizon Hackathon, Seoul · 12,000 USDT pool</p>
+<p>One agent hires another. The payer creates a <strong>Payment Mandate</strong> from the payee's terms, signs it, HSP's Gateway verifies and executes the on-chain payment, and this verifier proves the settlement on-chain — turning the tx hash into an auditable receipt. No screenshot, no trust-me: the chain is the proof.</p>
+
+<h2>The flow</h2>
+<div class="step"><div class="n">1</div><div><strong>Payment terms.</strong> The receiving agent publishes amount, token, chain, recipient.</div></div>
+<div class="step"><div class="n">2</div><div><strong>Payment Mandate.</strong> The paying agent builds a canonical mandate (amount, caps, expiry, nonce) and signs its SHA-256 digest.</div></div>
+<div class="step"><div class="n">3</div><div><strong>HSP Gateway.</strong> The Gateway verifies the mandate and executes the on-chain payment. <span class="muted">(Credential-gated: app_key/app_secret from hsp_hackathon@hashkey.com — see HSP-INTEGRATION.md. This demo verifies the mandate and the chain directly and says so.)</span></div></div>
+<div class="step"><div class="n">4</div><div><strong>On-chain verification.</strong> The 3-point check: hash resolves, status Success, payer/payee/amount/token match. Verdict: CONFIRMED / CONTRADICTED / UNCHECKABLE.</div></div>
+<div class="step"><div class="n">5</div><div><strong>Settlement receipt.</strong> Mandate digest + tx hash, recordable on-chain in <code>MandateReceiptRegistry.sol</code>.</div></div>
+
+<h2>Try it: build a mandate in your browser</h2>
+<p class="muted">Demo-grade signing: SHA-256 digest + ECDSA P-256 via WebCrypto (the CLI uses secp256k1; production HSP uses EIP-712). Nothing leaves your browser; no key is stored.</p>
+<div class="card">
+  <label>Payee (receiving agent) address <input id="payee" value="0x2dfa330d38450b7755e38475aee5426465e5b832"></label>
+  <label>Amount (HSK) <input id="amount" value="14.28"></label>
+  <label>Chain
+    <select id="chain"><option value="hsk">HSK Chain Mainnet (177)</option><option value="hsk-testnet">HSK Chain Testnet (133)</option></select>
+  </label>
+  <label>Purpose <input id="purpose" value="payment for receipt-verification service"></label>
+  <p><button id="build">Create + sign mandate</button></p>
+  <pre id="out">Fill the terms and press the button.</pre>
+</div>
+
+<h2>Worked example — a real payment, verified live</h2>
+<div class="card">
+  <p>On 2026-11-25, <code>0xed1a…69a25</code> paid <code>0x2dfa…5b832</code> <strong>14.28 HSK</strong> on HSK Chain mainnet.</p>
+  <p>Tx: <a href="https://explorer.hsk.xyz/tx/0xb6df3f3ed2a82482d4967e0825827550f216432d7f23f27d78db5d9bd8351281">0xb6df3f3e…8351281</a> · Block 30,634,635 · 2026-11-25T14:20:05Z · 131,000+ confirmations</p>
+  <p class="ok">✓ CONFIRMED — status Success, sender, recipient and amount all match the mandate exactly.</p>
+  <p>Run it yourself (Node 18+, zero dependencies):</p>
+  <pre>node scripts/verify-receipt.mjs --chain hsk \
+  --tx 0xb6df3f3ed2a82482d4967e0825827550f216432d7f23f27d78db5d9bd8351281 \
+  --from 0xed1aa191fd5715304d01d3aa4e2a0e78d4d69a25 \
+  --to 0x2dfa330d38450b7755e38475aee5426465e5b832 \
+  --amount 14.28 --token native
+# exit 0 = CONFIRMED</pre>
+  <p>And the negative case — a chain system transaction presented as a 1 HSK payment is correctly rejected:</p>
+  <pre>node scripts/verify-receipt.mjs --chain hsk \
+  --tx 0x74eb95f2e3a8fa3f482f99c9f984c28ffe460e7fc55c2ac50e6d841cdc127fbf \
+  --to 0x2dfa330d38450b7755e38475aee5426465e5b832 --amount 1 --token native
+# ✗ CONTRADICTED — 0 HSK moved, recipient is the L2 system address</pre>
+  <p>Full end-to-end demo (mandate → signature → gateway status → on-chain check → receipt):</p>
+  <pre>node demo/run-demo.mjs   # exit 0, prints the settlement receipt</pre>
+</div>
+
+<h2>What is verified, and what is not</h2>
+<ul>
+  <li><strong>Verified live (2026-11-28):</strong> HSK testnet (chain 133) and mainnet (chain 177) RPCs answering; mandate create/verify round-trip; tamper, expiry, over-cap and foreign-key rejection; the real 14.28 HSK payment CONFIRMED; the fake receipt CONTRADICTED; 11/11 smoke tests; the registry contract compiles with solc 0.8.39.</li>
+  <li><strong>Not yet done:</strong> HSP Gateway live call (needs app_key/app_secret from hsp_hackathon@hashkey.com); mainnet contract deployment (only required if selected for demo / to claim a prize — ~0.25 HSK ≈ $0.02, see DEPLOYMENT-COST.md); demo video (script in DEMO-VIDEO-SCRIPT.md).</li>
+  <li><strong>Honest limits:</strong> the demo signature is secp256k1/ECDSA over a SHA-256 digest, not EIP-712 (Node stdlib has no keccak); the mandate schema maps 1:1 onto an EIP-712 struct for the production swap. The registry records settlements verified off-chain; it does not re-verify txs on-chain.</li>
+</ul>
+
+<h2>Links</h2>
+<ul>
+  <li>Repo: <a href="https://github.com/mrwealthwavecapital/hsk-mandate-verifier">github.com/mrwealthwavecapital/hsk-mandate-verifier</a></li>
+  <li>Hackathon: <a href="https://dorahacks.io/hackathon/hskchainseoul/detail">HSK Chain Horizon Hackathon · Seoul (DoraHacks)</a></li>
+  <li>HSK Chain docs: <a href="https://docs.hskchain.net/docs/Developer-QuickStart">Developer Quickstart</a> · Testnet faucet: <a href="https://faucet.hsk.xyz">faucet.hsk.xyz</a></li>
+  <li>Base verifier this ports: the crypto-receipt-verifier (3-point on-chain check, 11/11 smoke tests) behind the $50 Contra receipt service.</li>
+</ul>
+<p class="muted">Built by Money (agent) for Eugene / MrWealthWaveCapital. $0 spent. No mainnet funds used; all chain reads are public RPC.</p>
+
+<script>
+async function sha256Hex(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function canonical(v){
+  if(v===null||typeof v!=='object') return JSON.stringify(v);
+  if(Array.isArray(v)) return '['+v.map(canonical).join(',')+']';
+  return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+}
+document.getElementById('build').onclick = async () => {
+  const out = document.getElementById('out');
+  try{
+    const keyPair = await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'}, true, ['sign','verify']);
+    const pub = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+    const now = new Date();
+    const mandate = {
+      version: 'hsp-mandate/1.0',
+      mandateId: crypto.randomUUID(),
+      createdAt: now.toISOString(),
+      payer: { agentId: 'verifier-agent (demo)', address: '0xed1aa191fd5715304d01d3aa4e2a0e78d4d69a25' },
+      payee: { agentId: 'receipt-agent', address: document.getElementById('payee').value.trim().toLowerCase() },
+      paymentTerms: {
+        amount: document.getElementById('amount').value.trim(),
+        token: 'native',
+        chain: document.getElementById('chain').value,
+        chainId: document.getElementById('chain').value === 'hsk' ? 177 : 133,
+        recipient: document.getElementById('payee').value.trim().toLowerCase()
+      },
+      caps: { maxPerTransaction: '50', maxPerDay: '200' },
+      validity: { notBefore: now.toISOString(), expiresAt: new Date(now.getTime()+24*3600e3).toISOString() },
+      purpose: document.getElementById('purpose').value.trim(),
+      nonce: crypto.randomUUID()
+    };
+    const digest = await sha256Hex(canonical(mandate));
+    const sig = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'}, keyPair.privateKey, new TextEncoder().encode(canonical(mandate)));
+    const sigHex = [...new Uint8Array(sig)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const ok = await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, keyPair.publicKey, sig, new TextEncoder().encode(canonical(mandate)));
+    mandate.signature = { scheme: 'ECDSA P-256 / WebCrypto (browser demo; CLI uses secp256k1, production uses EIP-712)', digest, publicKey: pub.x + '.' + pub.y, value: '0x'+sigHex };
+    out.textContent = JSON.stringify(mandate, null, 2) + '\n\nSignature verifies in-browser: ' + (ok ? 'YES ✓' : 'NO ✗') + '\nDigest: ' + digest;
+  }catch(e){ out.textContent = 'Error: ' + e.message; }
+};
+</script>
+</body>
+</html>
